@@ -1,22 +1,29 @@
 /*
  * Battery Level Typing Behavior for ZMK
  *
- * Sends battery levels as keystrokes: "L:50% R:80%"
+ * Sends battery levels as keystrokes: "Batt -> A50% B80% ESB" (or BT0)
  * Assumes US keyboard layout on the host OS.
  */
 
 #define DT_DRV_COMPAT zmk_behavior_battery_type
 
+#include <stdio.h>
 #include <zephyr/device.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#include <zephyr/sys/util.h>
 
 #include <drivers/behavior.h>
 #include <zmk/behavior.h>
 #include <zmk/battery.h>
-#include <zmk/ble.h>
-#include <zmk/keymap.h>
+#include <zmk/event_manager.h>
+#include <zmk/events/battery_state_changed.h>
 #include <zmk/events/keycode_state_changed.h>
+#include <zmk/keymap.h>
+
+#if IS_ENABLED(CONFIG_ZMK_BLE)
+#include <zmk/ble.h>
+#endif
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
 #include <zmk/split/central.h>
@@ -32,16 +39,6 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 /* ----------------------------------------------------------------
  * Output format definition
- *
- * Change these strings to modify the output format.
- * Example formats:
- *   "L:50% R:80%"       (default)
- *   "Batt -> L50 R80"   (alternative)
- *
- * FORMAT_PREFIX  : printed before left battery value
- * FORMAT_MIDDLE  : printed between left and right battery values
- * FORMAT_SUFFIX  : printed after right battery value
- * FORMAT_NO_DATA : printed when battery data is unavailable
  * ---------------------------------------------------------------- */
 #define FORMAT_PREFIX   "Batt -> A"
 #define FORMAT_MIDDLE   "% B"
@@ -50,8 +47,6 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 /* ----------------------------------------------------------------
  * US layout keycode mapping
- *
- * Each character maps to a HID keycode and whether Shift is needed.
  * ---------------------------------------------------------------- */
 struct char_keycode {
     uint32_t keycode;
@@ -179,7 +174,6 @@ static const struct char_keycode CHAR_MAP[] = {
 
 static const uint32_t HID_LSHIFT = HID_KEY_LSHIFT;
 
-/* 1文字をキーストロークとして送信する */
 static int send_char(char c) {
     if ((uint8_t)c >= CHAR_MAP_SIZE || CHAR_MAP[(uint8_t)c].keycode == 0) {
         LOG_WRN("No keycode mapping for char: 0x%02x", c);
@@ -187,20 +181,16 @@ static int send_char(char c) {
     }
     const struct char_keycode *mapping = &CHAR_MAP[(uint8_t)c];
 
-    /* Shiftが必要な文字はShiftを先に押す (true = pressed) */
     if (mapping->shift) {
         raise_zmk_keycode_state_changed_from_encoded(HID_LSHIFT, true, k_uptime_get());
         k_msleep(KEYSTROKE_DELAY_MS);
     }
 
-    /* 文字キーを押す */
     raise_zmk_keycode_state_changed_from_encoded(mapping->keycode, true, k_uptime_get());
     k_msleep(KEYSTROKE_DELAY_MS);
 
-    /* 文字キーを離す (false = released) */
     raise_zmk_keycode_state_changed_from_encoded(mapping->keycode, false, k_uptime_get());
 
-    /* Shiftが必要だった場合はShiftも離す */
     if (mapping->shift) {
         k_msleep(KEYSTROKE_DELAY_MS);
         raise_zmk_keycode_state_changed_from_encoded(HID_LSHIFT, false, k_uptime_get());
@@ -227,26 +217,51 @@ static int send_number(int value) {
 }
 
 /* ----------------------------------------------------------------
- * Battery level retrieval
+ * Battery level retrieval (supports both ESB & BLE split modes)
  * ---------------------------------------------------------------- */
 
-static int get_0_battery(void) {
+static int cached_peripheral_bat[2] = { -1, -1 };
+
+#if IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
+static int peripheral_battery_listener(const zmk_event_t *eh) {
+    const struct zmk_peripheral_battery_state_changed *ev =
+        as_zmk_peripheral_battery_state_changed(eh);
+    if (ev != NULL && ev->source < ARRAY_SIZE(cached_peripheral_bat)) {
+        cached_peripheral_bat[ev->source] = (int)ev->state_of_charge;
+    }
+    return ZMK_EV_EVENT_BUBBLE;
+}
+
+ZMK_LISTENER(behavior_battery_type_listener, peripheral_battery_listener);
+ZMK_SUBSCRIPTION(behavior_battery_type_listener, zmk_peripheral_battery_state_changed);
+#endif
+
+static int get_peripheral_slot_battery(uint8_t slot) {
+    if (slot < ARRAY_SIZE(cached_peripheral_bat) && cached_peripheral_bat[slot] >= 0) {
+        return cached_peripheral_bat[slot];
+    }
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
     uint8_t level = 0;
-    int rc = zmk_split_central_get_peripheral_battery_level(0, &level);
+    int rc = zmk_split_central_get_peripheral_battery_level(slot, &level);
     return (rc == 0) ? (int)level : -1;
 #else
     return -1;
 #endif
 }
 
-static int get_1_battery(void) {
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
-    uint8_t level = 0;
-    int rc = zmk_split_central_get_peripheral_battery_level(1, &level);
-    return (rc == 0) ? (int)level : -1;
+static int get_0_battery(void) {
+#if IS_ENABLED(CONFIG_BOARD_CORNIX_LEFT) && IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
+    return (int)zmk_battery_state_of_charge();
 #else
-    return -1;
+    return get_peripheral_slot_battery(0);
+#endif
+}
+
+static int get_1_battery(void) {
+#if IS_ENABLED(CONFIG_BOARD_CORNIX_LEFT)
+    return get_peripheral_slot_battery(0);
+#else
+    return get_peripheral_slot_battery(1);
 #endif
 }
 
@@ -278,6 +293,7 @@ static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
 
     send_string(FORMAT_SUFFIX);
 
+#if IS_ENABLED(CONFIG_ZMK_BLE)
     /* Show active BT profile number */
     int active = zmk_ble_active_profile_index();
 
@@ -287,6 +303,9 @@ static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
     } else {
         send_string(FORMAT_NO_DATA);
     }
+#elif IS_ENABLED(CONFIG_ZMK_SPLIT_ESB)
+    send_string(" ESB");
+#endif
 
     return ZMK_BEHAVIOR_OPAQUE;
 }

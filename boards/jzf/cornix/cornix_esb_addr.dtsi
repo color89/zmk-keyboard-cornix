@@ -1,0 +1,12 @@
+/*
+ * Shared Enhanced ShockBurst (2.4GHz) radio address definition for Cornix.
+ * Dongle and both keyboard halves must share the exact same addresses.
+ */
+/ {
+    esb_split {
+        compatible = "zmk,esb-split";
+        base-addr-0 = <0xC7 0x9B 0x6E 0x3D>;
+        base-addr-1 = <0x96 0xD3 0x4B 0x79>;
+        addr-prefix = <0xA3 0xC6 0x39 0x6C 0x93 0xB4 0xD2 0xE1>;
+    };
+};

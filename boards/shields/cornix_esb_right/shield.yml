@@ -1,0 +1,6 @@
+file_format: "1"
+id: cornix_esb_right
+name: CORNIX_ESB_RIGHT
+type: shield
+url: https://github.com/hitsmaxft/zmk-keyboard-cornix
+requires: [Cornix]

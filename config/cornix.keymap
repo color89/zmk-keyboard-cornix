@@ -40,6 +40,20 @@
 #include <dt-bindings/zmk/outputs.h>
 #include <dt-bindings/zmk/pointing.h>
 
+#ifdef CORNIX_NO_BLE
+#define CORNIX_BT_SEL_0 &none
+#define CORNIX_BT_SEL_1 &none
+#define CORNIX_BT_SEL_2 &none
+#define CORNIX_BT_CLR   &none
+#define CORNIX_OUT_TOG  &none
+#else
+#define CORNIX_BT_SEL_0 &bt BT_SEL 0
+#define CORNIX_BT_SEL_1 &bt BT_SEL 1
+#define CORNIX_BT_SEL_2 &bt BT_SEL 2
+#define CORNIX_BT_CLR   &bt BT_CLR
+#define CORNIX_OUT_TOG  &out OUT_TOG
+#endif
+
 / {
     battery_type: battery_type {
         compatible = "zmk,behavior-battery-type";
@@ -255,10 +269,10 @@
 
         layer_3 {
             bindings = <
-&none         &none  &none  &none  &none  &out OUT_TOG                  &none  &none     &kp UP    &none      &none  &none
-&bt BT_SEL 0  &none  &none  &none  &none  &bt BT_CLR                    &none  &kp LEFT  &kp DOWN  &kp RIGHT  &none  &none
-&bt BT_SEL 1  &none  &none  &none  &none  &none         &trans  &trans  &none  &none     &none     &none      &none  &none
-&bt BT_SEL 2  &none  &none  &none  &none  &battery_type                 &none  &none     &none     &none      &none  &none
+&none            &none  &none  &none  &none  CORNIX_OUT_TOG                &none  &none     &kp UP    &none      &none  &none
+CORNIX_BT_SEL_0  &none  &none  &none  &none  CORNIX_BT_CLR                 &none  &kp LEFT  &kp DOWN  &kp RIGHT  &none  &none
+CORNIX_BT_SEL_1  &none  &none  &none  &none  &none          &trans  &trans &none  &none     &none     &none      &none  &none
+CORNIX_BT_SEL_2  &none  &none  &none  &none  &battery_type                 &none  &none     &none     &none      &none  &none
             >;
 
             sensor-bindings =

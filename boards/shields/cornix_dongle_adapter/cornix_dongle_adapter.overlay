@@ -1,2 +1,6 @@
+#ifndef CORNIX_NO_BLE
+#define CORNIX_NO_BLE
+#endif
 #include "../../jzf/cornix/cornix_dongle_common.dtsi"
+#include "../../jzf/cornix/cornix_esb_addr.dtsi"
 //vim: set ft=dts:

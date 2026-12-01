@@ -13,39 +13,39 @@
 #
 ---
 include:
-  #- board: nice_nano
-  #  shield: cornix_dongle_adapter cornix_dongle_eyelash dongle_display
-  #  snippet: studio-rpc-usb-uart nrf52840-nosd
-  #  artifact-name: cornix_dongle_nosd
+  # =========================================================================
+  # 2.4GHz ESB Dongle Setup (MDBT50Q-RX + Left/Right ESB Peripherals, No BLE)
+  # =========================================================================
   - board: mdbt50q_rx
     shield: cornix_dongle_adapter
     snippet: studio-rpc-usb-uart
-    cmake-args: -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
-    artifact-name: cornix_dongle
-  # dongle screen not yet supports zephyr4
-  # - board: seeeduino_xiao_ble
-  #   shield: cornix_dongle_adapter dongle_screen
-  #   snippet: studio-rpc-usb-uart
-  #   artifact-name: cornix_dongle_zds_see
-  # - board: nice_nano
-  #   shield: cornix_dongle_adapter dongle_screen
-  #   snippet: studio-rpc-usb-uart
-  #   artifact-name: cornix_dongle_zds_nano
-  - board: cornix_left
-    # shield: cornix_indicator
-    cmake-args: -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
-    artifact-name: cornix_left_default_nosd
+    cmake-args: -DDTS_EXTRA_CPPFLAGS=-DCORNIX_NO_BLE -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
+    artifact-name: cornix_dongle_esb
 
   - board: cornix_ph_left
-    # shield: cornix_indicator
+    shield: cornix_esb_left
     cmake-args: -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
-    artifact-name: cornix_left_for_dongle_nosd
+    artifact-name: cornix_left_esb_nosd
 
   - board: cornix_right
-    # shield: cornix_indicator
+    shield: cornix_esb_right
     cmake-args: -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
-    artifact-name: cornix_right_nosd
+    artifact-name: cornix_right_esb_nosd
 
+  # =========================================================================
+  # Standalone BLE Split Fallback (when dongle is not used)
+  # =========================================================================
+  - board: cornix_left
+    cmake-args: -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
+    artifact-name: cornix_left_ble_default_nosd
+
+  - board: cornix_right
+    cmake-args: -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
+    artifact-name: cornix_right_ble_default_nosd
+
+  # =========================================================================
+  # Settings Reset
+  # =========================================================================
   - board: cornix_right
     shield: settings_reset
     snippet: studio-rpc-usb-uart nrf52840-nosd
