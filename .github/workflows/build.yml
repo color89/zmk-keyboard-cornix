@@ -6,6 +6,7 @@ on:
       - "boards/**"
       - "config/**"
       - "modules/**"
+      - "zephyr/**"
       - "build.yaml"
       - ".github/workflows/**"
     tags-ignore:
