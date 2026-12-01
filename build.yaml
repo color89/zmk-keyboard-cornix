@@ -54,5 +54,5 @@ include:
 
   - board: mdbt50q_rx
     shield: settings_reset
-    cmake-args: -DCONFIG_BT=n -DCONFIG_BT_CTLR=n
+    cmake-args: -DCONFIG_BT=n -DCONFIG_BT_CTLR=n -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE}"
     artifact-name: reset_mdbt50q_rx
