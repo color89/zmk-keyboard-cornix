@@ -1,3 +1,7 @@
 config ZMK_BOARD_COMPAT
     bool
     default y
+
+config ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING
+    bool
+    default y if ZMK_SPLIT_ESB && ZMK_SPLIT_ROLE_CENTRAL && ZMK_BATTERY_REPORTING

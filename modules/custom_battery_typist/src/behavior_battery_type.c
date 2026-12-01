@@ -36,6 +36,7 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
  * Increase if characters are dropped over BLE.
  * ---------------------------------------------------------------- */
 #define KEYSTROKE_DELAY_MS 30
+#define INITIAL_SYNC_WAIT_MS 40
 
 /* ----------------------------------------------------------------
  * Output format definition
@@ -173,6 +174,7 @@ static const struct char_keycode CHAR_MAP[] = {
  * ---------------------------------------------------------------- */
 
 static const uint32_t HID_LSHIFT = HID_KEY_LSHIFT;
+static struct k_work_delayable battery_type_work;
 
 static int send_char(char c) {
     if ((uint8_t)c >= CHAR_MAP_SIZE || CHAR_MAP[(uint8_t)c].keycode == 0) {
@@ -220,7 +222,7 @@ static int send_number(int value) {
  * Battery level retrieval (supports both ESB & BLE split modes)
  * ---------------------------------------------------------------- */
 
-static int cached_peripheral_bat[2] = { -1, -1 };
+static int cached_peripheral_bat[4] = { -1, -1, -1, -1 };
 
 #if IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
 static int peripheral_battery_listener(const zmk_event_t *eh) {
@@ -243,7 +245,7 @@ static int get_peripheral_slot_battery(uint8_t slot) {
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
     uint8_t level = 0;
     int rc = zmk_split_central_get_peripheral_battery_level(slot, &level);
-    return (rc == 0) ? (int)level : -1;
+    return (rc == 0 && level > 0) ? (int)level : -1;
 #else
     return -1;
 #endif
@@ -269,8 +271,9 @@ static int get_1_battery(void) {
  * Behavior implementation
  * ---------------------------------------------------------------- */
 
-static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
-                                     struct zmk_behavior_binding_event event) {
+static void battery_type_work_handler(struct k_work *work) {
+    ARG_UNUSED(work);
+
     int left_bat = get_0_battery();
     int right_bat = get_1_battery();
 
@@ -306,16 +309,30 @@ static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
 #elif IS_ENABLED(CONFIG_ZMK_SPLIT_ESB)
     send_string(" ESB");
 #endif
+}
+
+static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
+                                     struct zmk_behavior_binding_event event) {
+    ARG_UNUSED(binding);
+    ARG_UNUSED(event);
+
+    if (!k_work_delayable_is_pending(&battery_type_work)) {
+        k_work_schedule(&battery_type_work, K_MSEC(INITIAL_SYNC_WAIT_MS));
+    }
 
     return ZMK_BEHAVIOR_OPAQUE;
 }
 
 static int on_keymap_binding_released(struct zmk_behavior_binding *binding,
                                       struct zmk_behavior_binding_event event) {
+    ARG_UNUSED(binding);
+    ARG_UNUSED(event);
     return ZMK_BEHAVIOR_OPAQUE;
 }
 
 static int behavior_battery_type_init(const struct device *dev) {
+    ARG_UNUSED(dev);
+    k_work_init_delayable(&battery_type_work, battery_type_work_handler);
     return 0;
 }
 

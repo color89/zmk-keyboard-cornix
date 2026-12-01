@@ -3,3 +3,10 @@ config CUSTOM_BATTERY_TYPIST
     default y
     depends on ZMK_BATTERY_REPORTING
     depends on ZMK_SPLIT_ROLE_CENTRAL
+
+config CUSTOM_ESB_PERIPHERAL_BATTERY_SYNC
+    bool "Sync battery state on keypress for stateless ESB split peripherals"
+    default y
+    depends on ZMK_SPLIT_ESB
+    depends on !ZMK_SPLIT_ROLE_CENTRAL
+    depends on ZMK_BATTERY_REPORTING
