@@ -10,3 +10,9 @@ config CUSTOM_ESB_PERIPHERAL_BATTERY_SYNC
     depends on ZMK_SPLIT_ESB
     depends on !ZMK_SPLIT_ROLE_CENTRAL
     depends on ZMK_BATTERY_REPORTING
+
+config CUSTOM_CORNIX_BATTERY_LED
+    bool "BLE-free WS2812 battery indicator with auto power-rail cutoff"
+    default n
+    depends on LED_STRIP
+    depends on ZMK_BATTERY_REPORTING

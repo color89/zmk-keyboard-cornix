@@ -23,12 +23,12 @@ include:
     artifact-name: cornix_dongle_esb
 
   - board: cornix_ph_left
-    shield: cornix_esb_left
+    shield: cornix_esb_left cornix_indicator
     cmake-args: -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
     artifact-name: cornix_left_esb_nosd
 
   - board: cornix_right
-    shield: cornix_esb_right
+    shield: cornix_esb_right cornix_indicator
     cmake-args: -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
     artifact-name: cornix_right_esb_nosd
 
@@ -36,10 +36,12 @@ include:
   # Standalone BLE Split Fallback (when dongle is not used)
   # =========================================================================
   - board: cornix_left
+    shield: cornix_indicator
     cmake-args: -DCONFIG_NRF_SECURITY=n -DCONFIG_BT_LL_SW_SPLIT=y -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
     artifact-name: cornix_left_ble_default_nosd
 
   - board: cornix_right
+    shield: cornix_indicator
     cmake-args: -DCONFIG_NRF_SECURITY=n -DCONFIG_BT_LL_SW_SPLIT=y -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
     artifact-name: cornix_right_ble_default_nosd
 

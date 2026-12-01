@@ -1,0 +1,8 @@
+file_format: "1"
+id: cornix_indicator
+name: CORNIX_INDICATOR
+type: shield
+url: https://github.com/hitsmaxft/zmk-keyboard-cornix
+requires: [Cornix]
+features:
+  - led
