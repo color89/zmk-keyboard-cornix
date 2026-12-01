@@ -36,11 +36,11 @@ include:
   # Standalone BLE Split Fallback (when dongle is not used)
   # =========================================================================
   - board: cornix_left
-    cmake-args: -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
+    cmake-args: -DCONFIG_BT_LL_SW_SPLIT=y -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
     artifact-name: cornix_left_ble_default_nosd
 
   - board: cornix_right
-    cmake-args: -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
+    cmake-args: -DCONFIG_BT_LL_SW_SPLIT=y -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
     artifact-name: cornix_right_ble_default_nosd
 
   # =========================================================================
@@ -48,11 +48,11 @@ include:
   # =========================================================================
   - board: cornix_right
     shield: settings_reset
-    snippet: studio-rpc-usb-uart nrf52840-nosd
-    cmake-args: -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
+    snippet: nrf52840-nosd
+    cmake-args: -DCONFIG_BT=n -DCONFIG_BT_CTLR=n -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
     artifact-name: cornix_reset
 
   - board: mdbt50q_rx
     shield: settings_reset
-    snippet: studio-rpc-usb-uart
+    cmake-args: -DCONFIG_BT=n -DCONFIG_BT_CTLR=n
     artifact-name: reset_mdbt50q_rx
