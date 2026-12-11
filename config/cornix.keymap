@@ -330,5 +330,9 @@ CORNIX_BT_SEL_2  &none  &none  &none  &none           &battery_type             
                 <&inc_dec_kp C_VOLUME_UP C_VOLUME_DOWN>,
                 <&enc_scroll_h>;
         };
+
+        extra1 { status = "reserved"; };
+        extra2 { status = "reserved"; };
+        extra3 { status = "reserved"; };
     };
 };
