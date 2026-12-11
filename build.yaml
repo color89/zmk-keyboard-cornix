@@ -1,20 +1,8 @@
 # This file generates the GitHub Actions matrix
-# For simple board + shield combinations, add them
-# to the top level board and shield arrays, for more
-# control, add individual board + shield combinations to
-# the `include` property, e.g:
-#
-# board: [ "nice_nano_v2" ]
-# shield: [ "corne_left", "corne_right" ]
-# include:
-#   - board: bdn9_rev2
-#   - board: nice_nano_v2
-#     shield: reviung41
-#
 ---
 include:
   # =========================================================================
-  # 2.4GHz ESB Dongle Setup (MDBT50Q-RX + Left/Right ESB Peripherals, No BLE)
+  # 1. 2.4GHz 1000Hz USB Dongle (MDBT50Q-RX, BLE disabled, ZMK Studio over USB)
   # =========================================================================
   - board: mdbt50q_rx
     shield: cornix_dongle_adapter
@@ -22,31 +10,23 @@ include:
     cmake-args: -DDTS_EXTRA_CPPFLAGS=-DCORNIX_NO_BLE -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
     artifact-name: cornix_dongle_esb
 
-  - board: cornix_ph_left
-    shield: cornix_esb_left cornix_indicator
-    cmake-args: -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
-    artifact-name: cornix_left_esb_nosd
-
-  - board: cornix_right
-    shield: cornix_esb_right cornix_indicator
-    cmake-args: -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
-    artifact-name: cornix_right_esb_nosd
-
   # =========================================================================
-  # Standalone BLE Split Fallback (when dongle is not used)
+  # 2. Dual-Mode Left & Right Firmware (2.4GHz Dongle + Auto/Manual BLE & USB)
+  #    - With Dongle powered on : 2.4GHz 1000Hz PTX, BLE radio idle (0 uA)
+  #    - Without Dongle         : Standalone BLE Split (Left=Central/USB, Right=Peripheral)
   # =========================================================================
   - board: cornix_left
     shield: cornix_indicator
-    cmake-args: -DCONFIG_NRF_SECURITY=n -DCONFIG_BT_LL_SW_SPLIT=y -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
-    artifact-name: cornix_left_ble_default_nosd
+    cmake-args: -DCONFIG_CORNIX_24G_LINK=y -DCONFIG_CORNIX_24G_SOURCE_ID=0 -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
+    artifact-name: cornix_left_dual_nosd
 
   - board: cornix_right
     shield: cornix_indicator
-    cmake-args: -DCONFIG_NRF_SECURITY=n -DCONFIG_BT_LL_SW_SPLIT=y -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
-    artifact-name: cornix_right_ble_default_nosd
+    cmake-args: -DCONFIG_CORNIX_24G_LINK=y -DCONFIG_CORNIX_24G_SOURCE_ID=1 -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
+    artifact-name: cornix_right_dual_nosd
 
   # =========================================================================
-  # Settings Reset
+  # 3. Settings Reset
   # =========================================================================
   - board: cornix_right
     shield: settings_reset

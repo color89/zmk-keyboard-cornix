@@ -10,10 +10,6 @@ manifest:
       url-base: https://github.com/janpfischer
     - name: rschenk
       url-base: https://github.com/rschenk
-    - name: badjeff
-      url-base: https://github.com/badjeff
-    - name: nrfconnect
-      url-base: https://github.com/nrfconnect
   projects:
     - name: zmk
       remote: zmkfirmware
@@ -25,32 +21,8 @@ manifest:
       remote: urob
       revision: main
       clone-depth: 1
-    #- name: zmk-rgbled-widget
-    #  remote: hitsmaxft
-    #  revision: main
-    #  clone-depth: 1
-    #- name: zmk-dongle-display
-    #  remote: hitsmaxft
-    #  revision: zephyr4
-    #  clone-depth: 1
-    #- name: zmk-dongle-screen
-    #  remote: janpfischer
-    #  revision: main
-    #  clone-depth: 1
     - name: zmk-component-raytac-dongle
       remote: rschenk
-      revision: main # <-- This module pinned to the same version as ZMK
-    - name: zmk-feature-split-esb
-      remote: badjeff
       revision: main
-    - name: sdk-nrf
-      remote: badjeff
-      revision: v3.1-branch+zmk-fixes
-      path: nrf
-    - name: nrfxlib
-      remote: nrfconnect
-      revision: v3.1-branch
-      repo-path: sdk-nrfxlib
-      path: nrfxlib
   self:
     path: config

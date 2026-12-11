@@ -1,0 +1,5 @@
+description: Toggle Cornix wireless link between 2.4GHz Dongle mode and Standalone BLE/USB mode
+
+compatible: "zmk,behavior-cornix-mode"
+
+include: zero_param.yaml

@@ -306,7 +306,7 @@ static void battery_type_work_handler(struct k_work *work) {
     } else {
         send_string(FORMAT_NO_DATA);
     }
-#elif IS_ENABLED(CONFIG_ZMK_SPLIT_ESB)
+#elif IS_ENABLED(CONFIG_CORNIX_24G_ROLE_DONGLE) || IS_ENABLED(CONFIG_ZMK_SPLIT_ESB)
     send_string(" ESB");
 #endif
 }

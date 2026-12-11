@@ -5,14 +5,33 @@ config CUSTOM_BATTERY_TYPIST
     depends on ZMK_SPLIT_ROLE_CENTRAL
 
 config CUSTOM_ESB_PERIPHERAL_BATTERY_SYNC
-    bool "Sync battery state on keypress for stateless ESB split peripherals"
-    default y
-    depends on ZMK_SPLIT_ESB
-    depends on !ZMK_SPLIT_ROLE_CENTRAL
+    bool "Sync battery state on keypress for legacy stateless ESB split peripherals"
+    default n
     depends on ZMK_BATTERY_REPORTING
 
 config CUSTOM_CORNIX_BATTERY_LED
-    bool "BLE-free WS2812 battery indicator with auto power-rail cutoff"
+    bool "BLE-free WS2812 battery & wireless mode indicator with auto power-rail cutoff"
     default n
     depends on LED_STRIP
     depends on ZMK_BATTERY_REPORTING
+
+config CORNIX_24G_LINK
+    bool "Cornix Dual-Mode 2.4GHz 1000Hz ShockBurst + BLE/USB fallback link"
+    default n
+
+if CORNIX_24G_LINK
+
+config CORNIX_24G_ROLE_DONGLE
+    bool "Act as 2.4GHz USB Dongle Receiver (PRX)"
+    default n
+
+config CORNIX_24G_SOURCE_ID
+    int "2.4GHz Transmitter half ID (0 = Left, 1 = Right)"
+    default 0
+    depends on !CORNIX_24G_ROLE_DONGLE
+
+config CUSTOM_CORNIX_MODE_BEHAVIOR
+    bool "Enable &cornix_mode wireless mode toggle behavior"
+    default y
+
+endif # CORNIX_24G_LINK
