@@ -339,6 +339,9 @@ static int behavior_battery_type_init(const struct device *dev) {
 static const struct behavior_driver_api behavior_battery_type_driver_api = {
     .binding_pressed = on_keymap_binding_pressed,
     .binding_released = on_keymap_binding_released,
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_METADATA)
+    .get_parameter_metadata = zmk_behavior_get_empty_param_metadata,
+#endif
 };
 
 #define BATTERY_TYPE_INST(n)                                                    \

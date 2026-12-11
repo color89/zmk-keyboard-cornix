@@ -2,7 +2,7 @@
 ---
 include:
   # =========================================================================
-  # 1. 2.4GHz 1000Hz USB Dongle (MDBT50Q-RX, BLE disabled, ZMK Studio over USB)
+  # 1. 2.4GHz 1000Hz USB Dongle (MDBT50Q-RX, BLE disabled, DYA Studio over USB)
   # =========================================================================
   - board: mdbt50q_rx
     shield: cornix_dongle_adapter
@@ -11,18 +11,19 @@ include:
     artifact-name: cornix_dongle_esb
 
   # =========================================================================
-  # 2. Dual-Mode Left & Right Firmware (2.4GHz Dongle + Auto/Manual BLE & USB)
+  # 2. Dual-Mode Left & Right Firmware (2.4GHz Dongle + BLE/USB + DYA Studio)
   #    - With Dongle powered on : 2.4GHz 1000Hz PTX, BLE radio idle (0 uA)
-  #    - Without Dongle         : Standalone BLE Split (Left=Central/USB, Right=Peripheral)
+  #    - Without Dongle         : Standalone BLE Split + USB + DYA Studio (USB/BLE)
   # =========================================================================
   - board: cornix_left
-    shield: cornix_indicator
-    cmake-args: -DCONFIG_CORNIX_24G_LINK=y -DCONFIG_CORNIX_24G_SOURCE_ID=0 -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
+    shield: cornix_dual_left cornix_indicator
+    snippet: studio-rpc-usb-uart
+    cmake-args: -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
     artifact-name: cornix_left_dual_nosd
 
   - board: cornix_right
-    shield: cornix_indicator
-    cmake-args: -DCONFIG_CORNIX_24G_LINK=y -DCONFIG_CORNIX_24G_SOURCE_ID=1 -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
+    shield: cornix_dual_right cornix_indicator
+    cmake-args: -DZMK_EXTRA_MODULES="${GITHUB_WORKSPACE};${GITHUB_WORKSPACE}/modules/custom_battery_typist"
     artifact-name: cornix_right_dual_nosd
 
   # =========================================================================

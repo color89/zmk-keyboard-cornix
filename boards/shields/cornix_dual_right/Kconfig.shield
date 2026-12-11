@@ -1,0 +1,2 @@
+config SHIELD_CORNIX_DUAL_RIGHT
+	def_bool $(shields_list_contains,cornix_dual_right)

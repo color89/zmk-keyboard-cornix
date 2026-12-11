@@ -2,27 +2,75 @@ manifest:
   remotes:
     - name: zmkfirmware
       url-base: https://github.com/zmkfirmware
-    - name: hitsmaxft
-      url-base: https://github.com/hitsmaxft
+    - name: cormoran
+      url-base: https://github.com/cormoran
     - name: urob
       url-base: https://github.com/urob
-    - name: janpfischer
-      url-base: https://github.com/janpfischer
     - name: rschenk
       url-base: https://github.com/rschenk
   projects:
+    # DYA Studio Custom Studio RPC compatible ZMK (Zephyr 4.1 / main+dya)
     - name: zmk
-      remote: zmkfirmware
-      revision: main
+      remote: cormoran
+      revision: main+dya
       clone-depth: 1
       import:
         file: app/west.yml
+
     - name: zmk-helpers
       remote: urob
       revision: main
       clone-depth: 1
+
     - name: zmk-component-raytac-dongle
       remote: rschenk
       revision: main
+      clone-depth: 1
+
+    # DYA Studio Companion Modules
+    - name: zmk-feature-custom-settings
+      remote: cormoran
+      revision: main
+      clone-depth: 1
+    - name: zmk-module-settings-rpc
+      remote: cormoran
+      revision: main
+      clone-depth: 1
+    - name: zmk-module-ble-management
+      remote: cormoran
+      revision: main
+      clone-depth: 1
+    - name: zmk-feature-input-stream
+      remote: cormoran
+      revision: main
+      clone-depth: 1
+    - name: zmk-feature-module-physical-layout
+      remote: cormoran
+      revision: main
+      clone-depth: 1
+    - name: zmk-feature-runtime-combo
+      remote: cormoran
+      revision: main
+      clone-depth: 1
+    - name: zmk-feature-runtime-macro
+      remote: cormoran
+      revision: main
+      clone-depth: 1
+    - name: zmk-feature-runtime-tapdance
+      remote: cormoran
+      revision: main
+      clone-depth: 1
+    - name: zmk-feature-device-info
+      remote: cormoran
+      revision: main
+      clone-depth: 1
+    - name: zmk-feature-kscan-diagnostics
+      remote: cormoran
+      revision: main
+      clone-depth: 1
+    - name: zmk-feature-os-detection
+      remote: cormoran
+      revision: main
+      clone-depth: 1
   self:
     path: config

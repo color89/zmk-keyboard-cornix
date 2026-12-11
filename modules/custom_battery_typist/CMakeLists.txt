@@ -8,9 +8,17 @@ if(CONFIG_CUSTOM_BATTERY_TYPIST
   )
 
   if(CONFIG_CORNIX_24G_LINK)
-    # Linked into `app` first (before ZMK core keymap/combo/split listeners)
-    # so 2.4GHz mode intercepts matrix & sensor events with highest priority.
-    target_sources(app PRIVATE src/cornix_24g_link.c)
+    # Prepend cornix_24g_link.c ahead of all west.yml module sources (such as
+    # runtime-combo, input-stream, kscan-diagnostics) and core ZMK sources so
+    # 2.4GHz mode always intercepts matrix & sensor events first.
+    get_target_property(_cornix_existing_app_srcs app SOURCES)
+    if(NOT _cornix_existing_app_srcs)
+      set(_cornix_existing_app_srcs "")
+    endif()
+    set_property(TARGET app PROPERTY SOURCES
+      "${CMAKE_CURRENT_SOURCE_DIR}/src/cornix_24g_link.c"
+      ${_cornix_existing_app_srcs}
+    )
 
     if(CONFIG_BT AND NOT CONFIG_CORNIX_24G_ROLE_DONGLE)
       if(CONFIG_BT_BROADCASTER)

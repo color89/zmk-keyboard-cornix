@@ -39,6 +39,9 @@ static int on_cornix_mode_released(struct zmk_behavior_binding *binding,
 static const struct behavior_driver_api behavior_cornix_mode_driver_api = {
     .binding_pressed = on_cornix_mode_pressed,
     .binding_released = on_cornix_mode_released,
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_METADATA)
+    .get_parameter_metadata = zmk_behavior_get_empty_param_metadata,
+#endif
 };
 
 #define CORNIX_MODE_INST(n)                                                     \
