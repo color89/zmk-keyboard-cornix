@@ -92,4 +92,25 @@
         };
 
     };
+
+    /* Physical Rotary Encoder coordinates for DYA Studio visual layout */
+    cornix_rotary_encoders: cornix_rotary_encoders {
+        compatible = "cormoran,physical-layout-rotary-encoders";
+        display-name = "Rotary Encoders";
+        encoders = <&phys_left_encoder &phys_right_encoder>;
+    };
+
+    phys_left_encoder: phys_left_encoder {
+        compatible = "cormoran,physical-layout-rotary-encoder";
+        size = <100>;
+        x = <600>;
+        y = <80>;
+    };
+
+    phys_right_encoder: phys_right_encoder {
+        compatible = "cormoran,physical-layout-rotary-encoder";
+        size = <100>;
+        x = <750>;
+        y = <80>;
+    };
 };

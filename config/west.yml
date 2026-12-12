@@ -60,6 +60,10 @@ manifest:
       remote: cormoran
       revision: main
       clone-depth: 1
+    - name: zmk-behavior-runtime-sensor-rotate
+      remote: cormoran
+      revision: main
+      clone-depth: 1
     - name: zmk-feature-device-info
       remote: cormoran
       revision: main
@@ -69,6 +73,18 @@ manifest:
       revision: main
       clone-depth: 1
     - name: zmk-feature-os-detection
+      remote: cormoran
+      revision: main
+      clone-depth: 1
+    - name: zmk-feature-default-layer
+      remote: cormoran
+      revision: codex/custom-rpc-rewrite
+      clone-depth: 1
+    - name: zmk-feature-watchdog
+      remote: cormoran
+      revision: main
+      clone-depth: 1
+    - name: zmk-module-devtool
       remote: cormoran
       revision: main
       clone-depth: 1
