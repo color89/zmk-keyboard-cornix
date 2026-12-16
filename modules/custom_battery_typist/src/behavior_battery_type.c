@@ -1,13 +1,17 @@
 /*
  * Battery Level Typing Behavior for ZMK
  *
- * Sends battery levels as keystrokes: "Batt -> A50% B80% ESB" (or BT0)
+ * Sends battery levels as keystrokes: "Batt -> A50% B80% ESB" (or BT0 / USB)
  * Assumes US keyboard layout on the host OS.
+ *
+ * Uses a non-blocking k_work_delayable state machine (1 HID report per tick)
+ * so k_sys_work_q is never blocked and BLE HOG report queues never overflow.
  */
 
 #define DT_DRV_COMPAT zmk_behavior_battery_type
 
 #include <stdio.h>
+#include <string.h>
 #include <zephyr/device.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
@@ -16,6 +20,7 @@
 #include <drivers/behavior.h>
 #include <zmk/behavior.h>
 #include <zmk/battery.h>
+#include <zmk/endpoints.h>
 #include <zmk/event_manager.h>
 #include <zmk/events/battery_state_changed.h>
 #include <zmk/events/keycode_state_changed.h>
@@ -32,11 +37,11 @@
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 /* ----------------------------------------------------------------
- * Configuration: delay between keystrokes (ms)
- * Increase if characters are dropped over BLE.
+ * Non-blocking keystroke state machine timing (ms)
  * ---------------------------------------------------------------- */
-#define KEYSTROKE_DELAY_MS 30
-#define INITIAL_SYNC_WAIT_MS 40
+#define INITIAL_SYNC_WAIT_MS      35
+#define KEYSTROKE_STEP_USB_MS     10
+#define KEYSTROKE_STEP_BLE_MS     20
 
 /* ----------------------------------------------------------------
  * Output format definition
@@ -170,56 +175,7 @@ static const struct char_keycode CHAR_MAP[] = {
 #define CHAR_MAP_SIZE (sizeof(CHAR_MAP) / sizeof(CHAR_MAP[0]))
 
 /* ----------------------------------------------------------------
- * Keystroke sending helpers
- * ---------------------------------------------------------------- */
-
-static const uint32_t HID_LSHIFT = HID_KEY_LSHIFT;
-static struct k_work_delayable battery_type_work;
-
-static int send_char(char c) {
-    if ((uint8_t)c >= CHAR_MAP_SIZE || CHAR_MAP[(uint8_t)c].keycode == 0) {
-        LOG_WRN("No keycode mapping for char: 0x%02x", c);
-        return -EINVAL;
-    }
-    const struct char_keycode *mapping = &CHAR_MAP[(uint8_t)c];
-
-    if (mapping->shift) {
-        raise_zmk_keycode_state_changed_from_encoded(HID_LSHIFT, true, k_uptime_get());
-        k_msleep(KEYSTROKE_DELAY_MS);
-    }
-
-    raise_zmk_keycode_state_changed_from_encoded(mapping->keycode, true, k_uptime_get());
-    k_msleep(KEYSTROKE_DELAY_MS);
-
-    raise_zmk_keycode_state_changed_from_encoded(mapping->keycode, false, k_uptime_get());
-
-    if (mapping->shift) {
-        k_msleep(KEYSTROKE_DELAY_MS);
-        raise_zmk_keycode_state_changed_from_encoded(HID_LSHIFT, false, k_uptime_get());
-    }
-    k_msleep(KEYSTROKE_DELAY_MS);
-
-    return 0;
-}
-
-static int send_string(const char *str) {
-    for (int i = 0; str[i] != '\0'; i++) {
-        int ret = send_char(str[i]);
-        if (ret < 0) {
-            return ret;
-        }
-    }
-    return 0;
-}
-
-static int send_number(int value) {
-    char buf[8];
-    snprintf(buf, sizeof(buf), "%d", value);
-    return send_string(buf);
-}
-
-/* ----------------------------------------------------------------
- * Battery level retrieval (supports both ESB & BLE split modes)
+ * Battery level retrieval (supports both 2.4GHz Dongle & BLE Split)
  * ---------------------------------------------------------------- */
 
 static int cached_peripheral_bat[4] = { -1, -1, -1, -1 };
@@ -239,21 +195,27 @@ ZMK_SUBSCRIPTION(behavior_battery_type_listener, zmk_peripheral_battery_state_ch
 #endif
 
 static int get_peripheral_slot_battery(uint8_t slot) {
-    if (slot < ARRAY_SIZE(cached_peripheral_bat) && cached_peripheral_bat[slot] >= 0) {
-        return cached_peripheral_bat[slot];
-    }
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
+#if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING) && \
+    !IS_ENABLED(CONFIG_CORNIX_24G_ROLE_DONGLE)
     uint8_t level = 0;
     int rc = zmk_split_central_get_peripheral_battery_level(slot, &level);
-    return (rc == 0 && level > 0) ? (int)level : -1;
-#else
-    return -1;
+    if (rc == 0 && level > 0) {
+        return (int)level;
+    }
+    if (rc == -ENOTCONN) {
+        return -1;
+    }
 #endif
+    if (slot < ARRAY_SIZE(cached_peripheral_bat) && cached_peripheral_bat[slot] > 0) {
+        return cached_peripheral_bat[slot];
+    }
+    return -1;
 }
 
 static int get_0_battery(void) {
 #if IS_ENABLED(CONFIG_BOARD_CORNIX_LEFT) && IS_ENABLED(CONFIG_ZMK_BATTERY_REPORTING)
-    return (int)zmk_battery_state_of_charge();
+    uint8_t soc = zmk_battery_state_of_charge();
+    return (soc > 0U) ? (int)soc : -1;
 #else
     return get_peripheral_slot_battery(0);
 #endif
@@ -268,47 +230,126 @@ static int get_1_battery(void) {
 }
 
 /* ----------------------------------------------------------------
- * Behavior implementation
+ * Non-blocking keystroke state machine
  * ---------------------------------------------------------------- */
+
+enum typing_step_phase {
+    TYPING_PHASE_START = 0,
+    TYPING_PHASE_KEY_DOWN = 1,
+    TYPING_PHASE_KEY_UP = 2,
+    TYPING_PHASE_SHIFT_UP = 3,
+};
+
+static struct k_work_delayable battery_type_work;
+static char typing_buf[40];
+static size_t typing_idx;
+static enum typing_step_phase typing_phase;
+static uint32_t typing_step_ms = KEYSTROKE_STEP_USB_MS;
+static bool typing_active;
+
+static void build_battery_string(void) {
+    int left_bat = get_0_battery();
+    int right_bat = get_1_battery();
+
+    char left_str[8];
+    char right_str[8];
+    const char *mode_suffix = "";
+
+    if (left_bat >= 0) {
+        snprintf(left_str, sizeof(left_str), "%d", left_bat);
+    } else {
+        snprintf(left_str, sizeof(left_str), "%s", FORMAT_NO_DATA);
+    }
+
+    if (right_bat >= 0) {
+        snprintf(right_str, sizeof(right_str), "%d", right_bat);
+    } else {
+        snprintf(right_str, sizeof(right_str), "%s", FORMAT_NO_DATA);
+    }
+
+#if IS_ENABLED(CONFIG_CORNIX_24G_ROLE_DONGLE) || IS_ENABLED(CONFIG_ZMK_SPLIT_ESB)
+    mode_suffix = " ESB";
+    typing_step_ms = KEYSTROKE_STEP_USB_MS;
+#elif IS_ENABLED(CONFIG_ZMK_BLE)
+    struct zmk_endpoint_instance ep = zmk_endpoint_get_selected();
+    static char bt_suffix[8];
+    if (ep.transport == ZMK_TRANSPORT_USB) {
+        mode_suffix = " USB";
+        typing_step_ms = KEYSTROKE_STEP_USB_MS;
+    } else {
+        int active = zmk_ble_active_profile_index();
+        if (active >= 0 && active <= 9) {
+            snprintf(bt_suffix, sizeof(bt_suffix), " BT%d", active);
+            mode_suffix = bt_suffix;
+        } else {
+            mode_suffix = " " FORMAT_NO_DATA;
+        }
+        typing_step_ms = KEYSTROKE_STEP_BLE_MS;
+    }
+#else
+    mode_suffix = " USB";
+    typing_step_ms = KEYSTROKE_STEP_USB_MS;
+#endif
+
+    snprintf(typing_buf, sizeof(typing_buf), "%s%s%s%s%s%s",
+             FORMAT_PREFIX, left_str, FORMAT_MIDDLE, right_str, FORMAT_SUFFIX, mode_suffix);
+}
 
 static void battery_type_work_handler(struct k_work *work) {
     ARG_UNUSED(work);
 
-    int left_bat = get_0_battery();
-    int right_bat = get_1_battery();
+    while (typing_buf[typing_idx] != '\0') {
+        uint8_t ch = (uint8_t)typing_buf[typing_idx];
+        if (ch >= CHAR_MAP_SIZE || CHAR_MAP[ch].keycode == 0) {
+            LOG_WRN("No keycode mapping for char: 0x%02x", ch);
+            typing_idx++;
+            typing_phase = TYPING_PHASE_START;
+            continue;
+        }
 
-    /* Send: FORMAT_PREFIX + left_value + FORMAT_MIDDLE + right_value + FORMAT_SUFFIX */
-    send_string(FORMAT_PREFIX);
+        const struct char_keycode *mapping = &CHAR_MAP[ch];
 
-    if (left_bat >= 0) {
-        send_number(left_bat);
-    } else {
-        send_string(FORMAT_NO_DATA);
+        switch (typing_phase) {
+        case TYPING_PHASE_START:
+            if (mapping->shift) {
+                raise_zmk_keycode_state_changed_from_encoded(HID_KEY_LSHIFT, true, k_uptime_get());
+                typing_phase = TYPING_PHASE_KEY_DOWN;
+                k_work_schedule(&battery_type_work, K_MSEC(typing_step_ms));
+                return;
+            }
+            /* Unshifted character: press key immediately in this tick */
+            raise_zmk_keycode_state_changed_from_encoded(mapping->keycode, true, k_uptime_get());
+            typing_phase = TYPING_PHASE_KEY_UP;
+            k_work_schedule(&battery_type_work, K_MSEC(typing_step_ms));
+            return;
+
+        case TYPING_PHASE_KEY_DOWN:
+            raise_zmk_keycode_state_changed_from_encoded(mapping->keycode, true, k_uptime_get());
+            typing_phase = TYPING_PHASE_KEY_UP;
+            k_work_schedule(&battery_type_work, K_MSEC(typing_step_ms));
+            return;
+
+        case TYPING_PHASE_KEY_UP:
+            raise_zmk_keycode_state_changed_from_encoded(mapping->keycode, false, k_uptime_get());
+            if (mapping->shift) {
+                typing_phase = TYPING_PHASE_SHIFT_UP;
+            } else {
+                typing_idx++;
+                typing_phase = TYPING_PHASE_START;
+            }
+            k_work_schedule(&battery_type_work, K_MSEC(typing_step_ms));
+            return;
+
+        case TYPING_PHASE_SHIFT_UP:
+            raise_zmk_keycode_state_changed_from_encoded(HID_KEY_LSHIFT, false, k_uptime_get());
+            typing_idx++;
+            typing_phase = TYPING_PHASE_START;
+            k_work_schedule(&battery_type_work, K_MSEC(typing_step_ms));
+            return;
+        }
     }
 
-    send_string(FORMAT_MIDDLE);
-
-    if (right_bat >= 0) {
-        send_number(right_bat);
-    } else {
-        send_string(FORMAT_NO_DATA);
-    }
-
-    send_string(FORMAT_SUFFIX);
-
-#if IS_ENABLED(CONFIG_ZMK_BLE)
-    /* Show active BT profile number */
-    int active = zmk_ble_active_profile_index();
-
-    if (active >= 0) {
-        char bt_str[] = { ' ', 'B', 'T', '0' + active, '\0' };
-        send_string(bt_str);
-    } else {
-        send_string(FORMAT_NO_DATA);
-    }
-#elif IS_ENABLED(CONFIG_CORNIX_24G_ROLE_DONGLE) || IS_ENABLED(CONFIG_ZMK_SPLIT_ESB)
-    send_string(" ESB");
-#endif
+    typing_active = false;
 }
 
 static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
@@ -316,7 +357,11 @@ static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
     ARG_UNUSED(binding);
     ARG_UNUSED(event);
 
-    if (!k_work_delayable_is_pending(&battery_type_work)) {
+    if (!typing_active && !k_work_delayable_is_pending(&battery_type_work)) {
+        build_battery_string();
+        typing_idx = 0;
+        typing_phase = TYPING_PHASE_START;
+        typing_active = true;
         k_work_schedule(&battery_type_work, K_MSEC(INITIAL_SYNC_WAIT_MS));
     }
 
